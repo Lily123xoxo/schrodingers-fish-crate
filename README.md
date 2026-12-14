@@ -3,18 +3,28 @@
 A RuneLite plugin that shows how many raw fish are left in each Sailing fish crate in your inventory, as a
 number on the crate's icon.
 
-**Status: in development.** The project is set up; the counting is not written yet.
+**Status: in development.** The counting is written and unit tested. It has not been tested in game yet.
 
-## What it will do
+## What it does
 
 - A full crate shows 10. A setting can hide that.
 - A partly emptied crate shows the fish left, 1 to 9, as long as the plugin watched every fish come out.
 - A partly emptied crate the plugin has not watched the whole time shows "?". That includes any crate that has
   been in the cargo hold or a bank.
+- The number is drawn on the inventory, including the inventory shown beside an open bank or cargo hold.
 - All six deep-sea fish are covered: giant krill, haddock, yellowfin, halibut, bluefin and marlin.
 
 The game does not tell the client how many fish a crate holds, so the plugin reads the game's chat line
 ("You empty the crate and receive 6 raw bluefin.") and keeps its own count per account.
+
+## When a crate turns to "?"
+
+The plugin would sooner show "?" than a wrong number. A crate's number is dropped when:
+
+- the crate leaves the inventory;
+- fish come out of a crate and the plugin cannot tell which one, for example after clicking two crates of the
+  same fish in quick succession;
+- the game's chat line is one the plugin cannot read.
 
 ## Known limits
 
