@@ -73,8 +73,8 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "showFullCrateCount",
-		name = "Show number on full crates",
-		description = "Show 10 on fish crates that are still full",
+		name = "Show number on full fish crates",
+		description = "Shows 10 on fish crates that are still full",
 		position = 0
 	)
 	default boolean showFullCrateCount()
@@ -85,7 +85,7 @@ public interface SchrodingersFishCrateConfig extends Config
 	@ConfigItem(
 		keyName = "showTooltips",
 		name = "Show tooltips",
-		description = "Show remaining fish count when hovering over a fish crate",
+		description = "Shows remaining fish count when hovering over a fish crate",
 		position = 1
 	)
 	default boolean showTooltips()
@@ -95,8 +95,8 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "textPosition",
-		name = "Text position",
-		description = "Corner of the crate icon where the count is drawn",
+		name = "Number position",
+		description = "Corner of the crate icon where the number is drawn",
 		position = 2
 	)
 	default TextPosition textPosition()
@@ -107,7 +107,7 @@ public interface SchrodingersFishCrateConfig extends Config
 	@ConfigItem(
 		keyName = "fontStyle",
 		name = "Font",
-		description = "Font used for the count on fish crates",
+		description = "Font used for the number on fish crates",
 		position = 3
 	)
 	default FontStyle fontStyle()
@@ -117,8 +117,8 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "textStyle",
-		name = "Text style",
-		description = "Draw a drop shadow or a dark outline around the count",
+		name = "Number style",
+		description = "Draws a drop shadow or a dark outline around the number",
 		position = 4
 	)
 	default TextStyle textStyle()
@@ -128,8 +128,8 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "fullColor",
-		name = "Full crate colour",
-		description = "Text colour for full fish crates (10)",
+		name = "Full crates",
+		description = "Colour for full fish crates (10)",
 		section = COLOURS_SECTION,
 		position = 0
 	)
@@ -140,8 +140,8 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "partialColor",
-		name = "Partial crate colour",
-		description = "Text colour for tracked partially emptied fish crates (1-9)",
+		name = "Partial crates",
+		description = "Colour for tracked partially emptied fish crates (1-9)",
 		section = COLOURS_SECTION,
 		position = 1
 	)
@@ -152,8 +152,8 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "unknownColor",
-		name = "Unknown crate colour",
-		description = "Text colour for untracked partially emptied fish crates (?)",
+		name = "Unknown crates",
+		description = "Colour for untracked partially emptied fish crates (?)",
 		section = COLOURS_SECTION,
 		position = 2
 	)

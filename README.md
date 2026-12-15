@@ -1,7 +1,7 @@
 # Schrödinger's Fish Crate
 
-A RuneLite plugin that shows how many raw fish are left in each Sailing fish crate in your inventory, as a
-number on the crate's icon.
+A RuneLite plugin that shows how many raw fish are left inside a fish crate in your inventory, as a number on
+the crate's icon.
 
 ## What it does
 
@@ -20,12 +20,12 @@ The game does not tell the client how many fish a crate holds, so the plugin rea
 
 ## Settings
 
-- **Show number on full crates** — toggle `10` on full crates.
+- **Show number on full fish crates** — toggle `10` on full crates.
 - **Show tooltips** — toggle hover tooltips showing the fish type and remaining count.
-- **Text position** — Top left, Top right, Bottom left, or Bottom right.
+- **Number position** — Top left, Top right, Bottom left, or Bottom right.
 - **Font** — Small, Regular, or Bold.
-- **Text style** — Shadow or Outline.
-- **Colours** — separate colour pickers for full (`10`), partial (`1–9`), and unknown (`?`) crates.
+- **Number style** — Shadow or Outline.
+- **Colours** — separate colour pickers for **Full crates** (`10`), **Partial crates** (`1–9`), and **Unknown crates** (`?`).
 
 ## When a crate turns to "?"
 

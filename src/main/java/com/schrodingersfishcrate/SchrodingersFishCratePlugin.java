@@ -36,7 +36,7 @@ import net.runelite.client.util.Text;
 @Slf4j
 @PluginDescriptor(
 	name = "Schrödinger's Fish Crate",
-	description = "Shows how many raw fish are left in each fish crate in your inventory",
+	description = "Shows how many raw fish are left inside a fish crate in your inventory",
 	tags = {"sailing", "fish", "crate", "trawling", "uim", "ironman", "count", "schrodinger", "schrodingers"}
 )
 public class SchrodingersFishCratePlugin extends Plugin
