@@ -7,7 +7,7 @@ This file records honestly how Schrödinger's Fish Crate was designed, written, 
 **Lily (`Lily123xoxo`) — design, game rules, and manual testing**
 - Came up with the idea and name, wrote and reviewed the plugin spec, and worked through edge cases and
   feature choices in back-and-forth review (counting rules, the "?" fallback philosophy, config options,
-  colours, tooltips, and what to leave out).
+  colours, tooltips, 3-letter fish labels across inventory/bank/cargo hold, and what to leave out).
 - Supplied and verified OSRS Sailing mechanics that only in-game play shows (such as partial crates not being
   depositable into the cargo hold, empty camphor crates stacking in the inventory, and crates never being
   manually refilled or combined).
@@ -22,8 +22,8 @@ This file records honestly how Schrödinger's Fish Crate was designed, written, 
   unit tests from the spec.
 - **Google Antigravity** (using Gemini) analysed `client.log` from the in-game test runs, implemented the
   follow-up changes (same-tick multi-crate handling, full-inventory no-op handling, stacked camphor crate
-  quantity tracking, unique-partner slot-swap hardening, and overlay customisation/tooltips), and wrote the
-  remaining 18 unit tests (54 total).
+  quantity tracking, unique-partner slot-swap hardening, overlay customisation/tooltips, and colour-coded
+  fish labels in inventory, bank, and cargo hold), and wrote the remaining 18 unit tests (54 total).
 - Neither AI ever ran, interacted with, or automated the game client; all in-game testing was manual.
 
 ## Development and UI standards
