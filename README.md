@@ -3,27 +3,38 @@
 A RuneLite plugin that shows how many raw fish are left in each Sailing fish crate in your inventory, as a
 number on the crate's icon.
 
-**Status: in development.** Core tracking and cargo hold overlay verified in game; testing same-tick multi-crate handling next.
-
 ## What it does
 
-- A full crate shows 10. A setting can hide that.
-- A partly emptied crate shows the fish left, 1 to 9, as long as the plugin watched every fish come out.
-- A partly emptied crate the plugin has not watched the whole time shows "?". That includes any crate that has
-  left the inventory (for example via a bank).
-- The number is drawn on the inventory, including the inventory shown beside an open bank or cargo hold.
+- A full crate shows `10` (green by default). A setting can hide that.
+- A partly emptied crate shows the fish left, `1` to `9` (white by default), as long as the plugin watched
+  every fish come out.
+- A partly emptied crate the plugin has not watched the whole time shows `?` (yellow by default). That
+  includes any crate that has left the inventory (for example via a bank).
+- Hovering a crate shows a tooltip (`Raw bluefin: 4 / 10`) coloured by state.
+- The number is drawn on unstacked crates in the inventory, including the inventory shown beside an open bank
+  or cargo hold.
 - All six deep-sea fish are covered: giant krill, haddock, yellowfin, halibut, bluefin and marlin.
 
 The game does not tell the client how many fish a crate holds, so the plugin reads the game's chat line
 ("You empty the crate and receive 6 raw bluefin.") and keeps its own count per account.
+
+## Settings
+
+- **Show number on full crates** — toggle `10` on full crates.
+- **Show tooltips** — toggle hover tooltips showing the fish type and remaining count.
+- **Text position** — Top left, Top right, Bottom left, or Bottom right.
+- **Font** — Small, Regular, or Bold.
+- **Text style** — Shadow or Outline.
+- **Colours** — separate colour pickers for full (`10`), partial (`1–9`), and unknown (`?`) crates.
 
 ## When a crate turns to "?"
 
 The plugin would sooner show "?" than a wrong number. A crate's number is dropped when:
 
 - the crate leaves the inventory;
-- fish come out of a crate and the plugin cannot tell which one, for example after clicking two crates of the
-  same fish in quick succession;
+- fish come out of a crate and the plugin cannot prove which one (for example, clicking two partial crates of
+  the same fish in the same tick when neither empties completely);
+- two identical partial crates move in the same tick;
 - the game's chat line is one the plugin cannot read.
 
 ## Known limits
@@ -43,3 +54,9 @@ Needs Java 11.
 
 To log in to the development client with a Jagex account, see
 [Using Jagex Accounts](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts).
+
+## AI usage
+
+All Java code and unit tests in this plugin were written with AI coding assistants (Claude Code and Google
+Antigravity), directed and manually tested in game by the author. See [DEVELOPMENT.md](DEVELOPMENT.md) for
+the full breakdown of who did what.
