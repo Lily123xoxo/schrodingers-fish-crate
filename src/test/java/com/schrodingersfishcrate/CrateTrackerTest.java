@@ -566,7 +566,7 @@ public class CrateTrackerTest
 	@Test
 	public void threeFullCratesEmptiedInSameTickKeepRemainderOnThird()
 	{
-		tracker.onInventory(inventory(3, FULL, 4, FULL, 5, FULL), 100);
+		tracker.onInventory(inventory(3, FULL, 4, FULL, 5, FULL), 0, 100);
 		tracker.onEmptyClicked(3, FULL, 100);
 		tracker.onEmptyClicked(4, FULL, 100);
 		tracker.onEmptyClicked(5, FULL, 100);
@@ -574,10 +574,60 @@ public class CrateTrackerTest
 		tracker.onGameMessage(line(10, "bluefin"), 100);
 		tracker.onGameMessage(line(10, "bluefin"), 100);
 		tracker.onGameMessage(line(3, "bluefin"), 100);
-		tracker.onInventory(inventory(3, CAMPHOR, 4, CAMPHOR, 5, PARTIAL), 100);
+		// Emptied camphor crates stack into one slot (0 -> 2); slot 4 receives a raw fish.
+		tracker.onInventory(inventory(3, CAMPHOR, 4, RAW, 5, PARTIAL), 2, 100);
 		tracker.onTick(101);
 
 		assertEquals(7, tracker.displayCount(5, PARTIAL));
+	}
+
+	@Test
+	public void sameTickEmptyStacksOntoExistingCamphorCrate()
+	{
+		tracker.onInventory(inventory(3, FULL, 4, FULL, 12, CAMPHOR), 5, 100);
+		tracker.onEmptyClicked(3, FULL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+
+		tracker.onGameMessage(line(10, "bluefin"), 100);
+		tracker.onGameMessage(line(4, "bluefin"), 100);
+		// Existing camphor stack in slot 12 grows 5 -> 6; slot 3 holds a raw bluefin.
+		tracker.onInventory(inventory(3, RAW, 4, PARTIAL, 12, CAMPHOR), 6, 100);
+		tracker.onTick(101);
+
+		assertEquals(6, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void sameTickPartialEmptyStacksOntoExistingCamphorCrateWhenInventoryUpdatesFirst()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL, 12, CAMPHOR), 3, 5, 100);
+		crateWithCount(inventory(3, PARTIAL, 4, PARTIAL, 12, CAMPHOR), 4, 6, 110);
+		tracker.onInventory(inventory(3, PARTIAL, 4, PARTIAL, 12, CAMPHOR), 5, 115);
+
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(4, PARTIAL, 120);
+		tracker.onInventory(inventory(3, RAW, 4, PARTIAL, 12, CAMPHOR), 6, 120);
+		tracker.onGameMessage(line(5, "bluefin"), 120);
+		tracker.onGameMessage(line(2, "bluefin"), 120);
+		tracker.onTick(121);
+
+		assertEquals(4, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void crateDroppedDuringMultiClickBatchWithoutCamphorGainDropsToQuestionMark()
+	{
+		tracker.onInventory(inventory(3, FULL, 4, FULL, 12, CAMPHOR), 5, 100);
+		tracker.onEmptyClicked(3, FULL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+
+		tracker.onGameMessage(line(10, "bluefin"), 100);
+		tracker.onGameMessage(line(4, "bluefin"), 100);
+		// Slot 3 disappeared without increasing the camphor stack (still 5).
+		tracker.onInventory(inventory(4, PARTIAL, 12, CAMPHOR), 5, 100);
+		tracker.onTick(101);
+
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(4, PARTIAL));
 	}
 
 	@Test

@@ -11,7 +11,7 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "showFullCrateCount",
-		name = "Number on full crates",
+		name = "Show number on full crates",
 		description = "Show 10 on fish crates that are still full"
 	)
 	default boolean showFullCrateCount()

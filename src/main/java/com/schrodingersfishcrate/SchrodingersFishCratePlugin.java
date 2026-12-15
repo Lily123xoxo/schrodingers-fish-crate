@@ -17,6 +17,7 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -119,7 +120,8 @@ public class SchrodingersFishCratePlugin extends Plugin
 		{
 			return;
 		}
-		tracker.onInventory(itemIds(event.getItemContainer()), client.getTickCount());
+		final ItemContainer inventory = event.getItemContainer();
+		tracker.onInventory(itemIds(inventory), camphorCrateCount(inventory), client.getTickCount());
 		saveCratesIfChanged();
 	}
 
@@ -190,7 +192,8 @@ public class SchrodingersFishCratePlugin extends Plugin
 			return;
 		}
 
-		tracker.onInventory(itemIds(client.getItemContainer(InventoryID.INV)), client.getTickCount());
+		final ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+		tracker.onInventory(itemIds(inventory), camphorCrateCount(inventory), client.getTickCount());
 		tracker.restore(configManager.getRSProfileConfiguration(SchrodingersFishCrateConfig.GROUP, SAVED_CRATES_KEY));
 		savedCratesLoaded = true;
 	}
@@ -227,5 +230,22 @@ public class SchrodingersFishCratePlugin extends Plugin
 			}
 		}
 		return ids;
+	}
+
+	/** Total quantity of stacked camphor crates currently in the inventory. */
+	private static int camphorCrateCount(ItemContainer inventory)
+	{
+		int total = 0;
+		if (inventory != null)
+		{
+			for (Item item : inventory.getItems())
+			{
+				if (item.getId() == ItemID.CAMPHOR_CRATE)
+				{
+					total += item.getQuantity();
+				}
+			}
+		}
+		return total;
 	}
 }

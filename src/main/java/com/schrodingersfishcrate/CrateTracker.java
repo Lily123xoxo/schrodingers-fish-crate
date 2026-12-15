@@ -60,6 +60,8 @@ class CrateTracker
 	private final Map<FishCrate, PendingBatch> pendingBatches = new EnumMap<>(FishCrate.class);
 	/** The item id in each inventory slot, as last seen. */
 	private int[] inventory = new int[0];
+	/** Total stacked quantity of empty camphor crates in the inventory, as last seen. */
+	private int camphorCrateCount;
 	private boolean changed;
 
 	/** A crate's known count. */
@@ -88,14 +90,16 @@ class CrateTracker
 		private final FishCrate fish;
 		private final boolean wasFull;
 		private int countAtClick;
+		private final int camphorCountAtClick;
 		private final int tick;
 
-		private PendingClick(int slot, FishCrate fish, boolean wasFull, int countAtClick, int tick)
+		private PendingClick(int slot, FishCrate fish, boolean wasFull, int countAtClick, int camphorCountAtClick, int tick)
 		{
 			this.slot = slot;
 			this.fish = fish;
 			this.wasFull = wasFull;
 			this.countAtClick = countAtClick;
+			this.camphorCountAtClick = camphorCountAtClick;
 			this.tick = tick;
 		}
 	}
@@ -107,14 +111,16 @@ class CrateTracker
 	private static final class PendingBatch
 	{
 		private final FishCrate fish;
+		private final int camphorCountBefore;
 		private final Map<Integer, Integer> countBeforeBySlot = new LinkedHashMap<>();
 		private final Map<Integer, Boolean> wasFullBySlot = new HashMap<>();
 		private final List<Integer> receivedAmounts = new ArrayList<>();
 		private int noOpCount;
 
-		private PendingBatch(FishCrate fish)
+		private PendingBatch(FishCrate fish, int camphorCountBefore)
 		{
 			this.fish = fish;
+			this.camphorCountBefore = camphorCountBefore;
 		}
 	}
 
@@ -137,17 +143,33 @@ class CrateTracker
 		pendingClicks.clear();
 		pendingBatches.clear();
 		inventory = new int[0];
+		camphorCrateCount = 0;
 		changed = false;
+	}
+
+	/** Convenience overload when every camphor crate slot holds a single crate. */
+	void onInventory(int[] itemIds, int tick)
+	{
+		int camphorCount = 0;
+		for (int itemId : itemIds)
+		{
+			if (itemId == ItemID.CAMPHOR_CRATE)
+			{
+				camphorCount++;
+			}
+		}
+		onInventory(itemIds, camphorCount, tick);
 	}
 
 	/**
 	 * Takes the inventory as it now is. A count follows its crate when the crate is moved to
 	 * another slot, and is forgotten when the crate is no longer in the inventory.
 	 */
-	void onInventory(int[] itemIds, int tick)
+	void onInventory(int[] itemIds, int camphorCrateCount, int tick)
 	{
 		final int[] previous = inventory;
 		inventory = itemIds.clone();
+		this.camphorCrateCount = camphorCrateCount;
 
 		// Dragging an item swaps two slots: each slot now holds what the other held.
 		final int shared = Math.min(previous.length, inventory.length);
@@ -168,7 +190,8 @@ class CrateTracker
 			if (click.slot != NO_SLOT)
 			{
 				final int item = itemAt(click.slot);
-				if (item != click.fish.fullId && item != click.fish.partialId && item != ItemID.CAMPHOR_CRATE)
+				if (item != click.fish.fullId && item != click.fish.partialId
+					&& camphorCrateCount <= click.camphorCountAtClick)
 				{
 					click.countAtClick = UNKNOWN;
 				}
@@ -205,7 +228,7 @@ class CrateTracker
 			final TrackedCrate current = tracked.get(slot);
 			countAtClick = current != null && current.fish == fish ? current.count : UNKNOWN;
 		}
-		pendingClicks.addLast(new PendingClick(slot, fish, wasFull, countAtClick, tick));
+		pendingClicks.addLast(new PendingClick(slot, fish, wasFull, countAtClick, camphorCrateCount, tick));
 	}
 
 	/**
@@ -304,7 +327,7 @@ class CrateTracker
 		{
 			// Clicks on several crates of this kind are waiting: hold until tick end so the
 			// updated inventory can prove which crate emptied completely and which survived.
-			final PendingBatch batch = new PendingBatch(fish);
+			final PendingBatch batch = new PendingBatch(fish, clicks.get(0).camphorCountAtClick);
 			for (PendingClick click : clicks)
 			{
 				if (!batch.countBeforeBySlot.containsKey(click.slot))
@@ -553,7 +576,9 @@ class CrateTracker
 		{
 			return FishCrate.CAPACITY;
 		}
-		if (itemAt(click.slot) == ItemID.CAMPHOR_CRATE)
+		final int item = itemAt(click.slot);
+		if (item != click.fish.fullId && item != click.fish.partialId
+			&& camphorCrateCount > click.camphorCountAtClick)
 		{
 			return click.countAtClick;
 		}
@@ -603,11 +628,7 @@ class CrateTracker
 		for (int slot : batch.countBeforeBySlot.keySet())
 		{
 			final int item = itemAt(slot);
-			if (item == ItemID.CAMPHOR_CRATE)
-			{
-				emptied.add(slot);
-			}
-			else if (item == fish.fullId)
+			if (item == fish.fullId)
 			{
 				stillFull.add(slot);
 			}
@@ -617,10 +638,17 @@ class CrateTracker
 			}
 			else
 			{
-				log.debug("Crate batch for {} saw unexpected item {} in slot {}", fish, item, slot);
-				abortBatch(batch);
-				return;
+				emptied.add(slot);
 			}
+		}
+
+		final int camphorGained = camphorCrateCount - batch.camphorCountBefore;
+		if (camphorGained != emptied.size())
+		{
+			log.debug("Crate batch for {} saw {} emptied slot(s) but {} new camphor crate(s)",
+				fish, emptied.size(), camphorGained);
+			abortBatch(batch);
+			return;
 		}
 
 		final List<Integer> remainingAmounts = new ArrayList<>(batch.receivedAmounts);
