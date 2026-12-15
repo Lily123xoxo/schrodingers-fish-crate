@@ -23,7 +23,7 @@ This file records honestly how Schrödinger's Fish Crate was designed, written, 
 - **Google Antigravity** (using Gemini) analysed `client.log` from the in-game test runs, implemented the
   follow-up changes (same-tick multi-crate handling, full-inventory no-op handling, stacked camphor crate
   quantity tracking, unique-partner slot-swap hardening, overlay customisation/tooltips, and colour-coded
-  fish labels in inventory, bank, and cargo hold), and wrote the remaining 18 unit tests (54 total).
+  fish labels in inventory, bank, and cargo hold), and wrote the remaining 20 unit tests (56 total).
 - Neither AI ever ran, interacted with, or automated the game client; all in-game testing was manual.
 
 ## Development and UI standards

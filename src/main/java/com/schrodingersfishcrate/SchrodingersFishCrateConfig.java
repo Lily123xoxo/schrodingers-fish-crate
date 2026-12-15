@@ -139,7 +139,7 @@ public interface SchrodingersFishCrateConfig extends Config
 
 	@ConfigItem(
 		keyName = "textStyle",
-		name = "Number style",
+		name = "Text style",
 		description = "Draws a drop shadow or a dark outline around crate text",
 		position = 6
 	)

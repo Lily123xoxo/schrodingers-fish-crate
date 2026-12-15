@@ -708,6 +708,47 @@ public class CrateTrackerTest
 	}
 
 	@Test
+	public void interleavedCrossFishNoOpAnswersMiddleClickInsteadOfOpenBatch()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL, 5, YELLOWFIN_FULL), 3, 5, 100);
+		crateWithCount(inventory(3, PARTIAL, 4, PARTIAL, 5, YELLOWFIN_FULL), 4, 4, 110);
+		tracker.onEmptyClicked(5, YELLOWFIN_FULL, 115);
+		tracker.onGameMessage(line(3, "yellowfin"), 116);
+		tracker.onInventory(inventory(3, PARTIAL, 4, PARTIAL, 5, YELLOWFIN_PARTIAL), 0, 116);
+
+		// Click order: bluefin(3), yellowfin(5), bluefin(4).
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(5, YELLOWFIN_PARTIAL, 120);
+		tracker.onEmptyClicked(4, PARTIAL, 120);
+		tracker.onGameMessage(line(5, "bluefin"), 120);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 120);
+		tracker.onGameMessage(line(2, "bluefin"), 120);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL, 5, YELLOWFIN_PARTIAL), 1, 120);
+		tracker.onTick(121);
+
+		assertEquals(2, tracker.displayCount(4, PARTIAL));
+		assertEquals(7, tracker.displayCount(5, YELLOWFIN_PARTIAL));
+
+		// Yellowfin's click was answered by the middle no-op, so an unclicked yellowfin line drops it to "?".
+		tracker.onGameMessage(line(1, "yellowfin"), 122);
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(5, YELLOWFIN_PARTIAL));
+	}
+
+	@Test
+	public void everyFishCrateLookupAndUniqueLabel()
+	{
+		final java.util.Set<String> labels = new java.util.HashSet<>();
+		for (FishCrate fish : FishCrate.values())
+		{
+			assertEquals(fish, FishCrate.forCrateId(fish.fullId));
+			assertEquals(fish, FishCrate.forCrateId(fish.partialId));
+			assertEquals(fish, FishCrate.forChatName(fish.chatName));
+			assertEquals(fish, FishCrate.forChatName(fish.chatName.toUpperCase(java.util.Locale.ROOT)));
+			assertTrue("Duplicate label " + fish.label, labels.add(fish.label));
+		}
+	}
+
+	@Test
 	public void onlyCrateLinesAreActedOn()
 	{
 		assertTrue(CrateTracker.isCrateLine(line(6, "bluefin")));

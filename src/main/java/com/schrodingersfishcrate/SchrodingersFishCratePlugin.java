@@ -19,6 +19,7 @@ import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.RuneScapeProfileChanged;
@@ -50,6 +51,9 @@ public class SchrodingersFishCratePlugin extends Plugin
 	private Client client;
 
 	@Inject
+	private ClientThread clientThread;
+
+	@Inject
 	private ConfigManager configManager;
 
 	@Inject
@@ -61,6 +65,8 @@ public class SchrodingersFishCratePlugin extends Plugin
 	@Getter(AccessLevel.PACKAGE)
 	private final CrateTracker tracker = new CrateTracker();
 
+	/** Whether the plugin is active, checked by deferred startUp work on the client thread. */
+	private volatile boolean running;
 	/** Whether this account's saved counts have been read since login. Nothing is saved before that. */
 	private boolean savedCratesLoaded;
 	/** The tick of the last click on "Empty", only for the debug log. */
@@ -75,15 +81,28 @@ public class SchrodingersFishCratePlugin extends Plugin
 	@Override
 	protected void startUp() throws Exception
 	{
-		forgetSession();
+		running = true;
 		overlayManager.add(overlay);
+		clientThread.invokeLater(() ->
+		{
+			if (!running)
+			{
+				return;
+			}
+			forgetSession();
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				loadSavedCrates();
+			}
+		});
 	}
 
 	@Override
 	protected void shutDown() throws Exception
 	{
+		running = false;
 		overlayManager.remove(overlay);
-		forgetSession();
+		clientThread.invokeLater(this::forgetSession);
 	}
 
 	@Subscribe
@@ -128,7 +147,7 @@ public class SchrodingersFishCratePlugin extends Plugin
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		if (!EMPTY_OPTION.equalsIgnoreCase(Text.removeTags(event.getMenuOption())))
+		if (event.isConsumed() || !EMPTY_OPTION.equalsIgnoreCase(Text.removeTags(event.getMenuOption())))
 		{
 			return;
 		}

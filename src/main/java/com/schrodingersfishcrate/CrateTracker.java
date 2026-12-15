@@ -268,8 +268,9 @@ class CrateTracker
 		final String line = stripCollapseCounter(message);
 		if (isNoOpLine(line))
 		{
-			// Nothing came out. Assign to an open batch that still expects a response, or consume
-			// the oldest standalone click.
+			// Nothing came out. Walk pending clicks in FIFO order, skipping clicks already answered
+			// inside an open batch, and answer the first unanswered click.
+			final Map<FishCrate, Integer> skipped = new EnumMap<>(FishCrate.class);
 			for (PendingClick click : pendingClicks)
 			{
 				final PendingBatch batch = pendingBatches.get(click.fish);
@@ -278,11 +279,15 @@ class CrateTracker
 					pendingClicks.remove(click);
 					return;
 				}
-				if (batch.receivedAmounts.size() + batch.noOpCount < countClicksFor(click.fish))
+				final int alreadyAnswered = batch.receivedAmounts.size() + batch.noOpCount;
+				final int seen = skipped.getOrDefault(click.fish, 0);
+				if (seen < alreadyAnswered)
 				{
-					batch.noOpCount++;
-					return;
+					skipped.put(click.fish, seen + 1);
+					continue;
 				}
+				batch.noOpCount++;
+				return;
 			}
 			return;
 		}

@@ -27,7 +27,7 @@ The game does not tell the client how many fish a crate holds, so the plugin rea
 - **Number position** — Top left, Top right, Bottom left, or Bottom right.
 - **Fish label position** — Top left, Top right, Bottom left, or Bottom right.
 - **Font** — Small, Regular, or Bold.
-- **Number style** — Shadow or Outline.
+- **Text style** — Shadow or Outline.
 - **Colours** — separate colour pickers for **Full crates** (`10`), **Partial crates** (`1–9`), and **Unknown crates** (`?`).
 
 ## When a crate turns to "?"

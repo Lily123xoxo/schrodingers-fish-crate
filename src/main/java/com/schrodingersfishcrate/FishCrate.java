@@ -2,6 +2,7 @@ package com.schrodingersfishcrate;
 
 import java.awt.Color;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import net.runelite.api.gameval.ItemID;
 
@@ -61,6 +62,6 @@ enum FishCrate
 	/** The kind of crate a chat line's fish name belongs to, or null when the name is not known. */
 	static FishCrate forChatName(String name)
 	{
-		return BY_CHAT_NAME.get(name.toLowerCase());
+		return BY_CHAT_NAME.get(name.toLowerCase(Locale.ROOT));
 	}
 }

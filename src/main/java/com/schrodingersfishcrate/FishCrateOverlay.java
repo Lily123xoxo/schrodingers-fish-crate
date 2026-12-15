@@ -28,6 +28,7 @@ class FishCrateOverlay extends WidgetItemOverlay
 	private final TooltipManager tooltipManager;
 	private final SchrodingersFishCratePlugin plugin;
 	private final SchrodingersFishCrateConfig config;
+	private final TextComponent textComponent = new TextComponent();
 
 	@Inject
 	FishCrateOverlay(
@@ -42,10 +43,11 @@ class FishCrateOverlay extends WidgetItemOverlay
 		this.config = config;
 		showOnInventory();
 		showOnBank();
-		// Both the cargo hold grid (for fish labels) and the inventory beside it (for counts and labels).
+		// Cargo hold grid (for fish labels), plus cargo hold and GIM shared storage side inventories.
 		showOnInterfaces(
 			InterfaceID.SAILING_BOAT_CARGOHOLD,
-			InterfaceID.SAILING_BOAT_CARGOHOLD_SIDE
+			InterfaceID.SAILING_BOAT_CARGOHOLD_SIDE,
+			InterfaceID.SHARED_BANK_SIDE
 		);
 	}
 
@@ -58,10 +60,20 @@ class FishCrateOverlay extends WidgetItemOverlay
 			return;
 		}
 
+		final int componentId = widgetItem.getWidget().getId();
+		final int interfaceId = WidgetUtil.componentToInterface(componentId);
+		final boolean isNonInventory = interfaceId == InterfaceID.BANKMAIN
+			|| interfaceId == InterfaceID.SHARED_BANK
+			|| interfaceId == InterfaceID.TRADEMAIN
+			|| interfaceId == InterfaceID.SAILING_BOAT_CARGOHOLD
+			|| componentId == InterfaceID.Bankside.LOOTINGBAG_ITEMS;
+		final boolean skipCount = isNonInventory || widgetItem.getQuantity() > 1;
+		if (skipCount && !config.showFishLabels())
+		{
+			return;
+		}
+
 		final Rectangle bounds = widgetItem.getCanvasBounds();
-		final int interfaceId = WidgetUtil.componentToInterface(widgetItem.getWidget().getId());
-		final boolean isStorageGrid = interfaceId == InterfaceID.BANKMAIN
-			|| interfaceId == InterfaceID.SAILING_BOAT_CARGOHOLD;
 		final boolean outline = config.textStyle() == SchrodingersFishCrateConfig.TextStyle.OUTLINE;
 
 		graphics.setFont(fontFor(config.fontStyle()));
@@ -72,7 +84,7 @@ class FishCrateOverlay extends WidgetItemOverlay
 			renderText(graphics, bounds, metrics, fish.label, fish.labelColor, config.fishLabelPosition(), outline);
 		}
 
-		if (isStorageGrid || widgetItem.getQuantity() > 1)
+		if (skipCount)
 		{
 			return;
 		}
@@ -104,7 +116,7 @@ class FishCrateOverlay extends WidgetItemOverlay
 		renderText(graphics, bounds, metrics, countLabel, countColor, config.textPosition(), outline);
 	}
 
-	private static void renderText(
+	private void renderText(
 		Graphics2D graphics,
 		Rectangle bounds,
 		FontMetrics metrics,
@@ -113,12 +125,11 @@ class FishCrateOverlay extends WidgetItemOverlay
 		SchrodingersFishCrateConfig.TextPosition position,
 		boolean outline)
 	{
-		final TextComponent text = new TextComponent();
-		text.setPosition(positionFor(bounds, metrics, label, position));
-		text.setText(label);
-		text.setColor(color);
-		text.setOutline(outline);
-		text.render(graphics);
+		textComponent.setPosition(positionFor(bounds, metrics, label, position));
+		textComponent.setText(label);
+		textComponent.setColor(color);
+		textComponent.setOutline(outline);
+		textComponent.render(graphics);
 	}
 
 	private Color colorFor(int count)
