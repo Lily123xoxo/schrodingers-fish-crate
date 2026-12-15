@@ -1,28 +1,42 @@
 package com.schrodingersfishcrate;
 
 import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import javax.inject.Inject;
+import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 import net.runelite.client.ui.overlay.components.TextComponent;
+import net.runelite.client.ui.overlay.tooltip.Tooltip;
+import net.runelite.client.ui.overlay.tooltip.TooltipManager;
+import net.runelite.client.util.ColorUtil;
 
 /**
- * Draws the number of fish left on each filled fish crate in the inventory, in the same place and
- * font as RuneLite's Item Charges numbers. A crate with an unknown count gets "?".
+ * Draws the number of fish left on each unstacked filled fish crate in the inventory, and an
+ * optional hover tooltip. A crate with an unknown count gets "?".
  */
 class FishCrateOverlay extends WidgetItemOverlay
 {
+	private final Client client;
+	private final TooltipManager tooltipManager;
 	private final SchrodingersFishCratePlugin plugin;
 	private final SchrodingersFishCrateConfig config;
 
 	@Inject
-	FishCrateOverlay(SchrodingersFishCratePlugin plugin, SchrodingersFishCrateConfig config)
+	FishCrateOverlay(
+		Client client,
+		TooltipManager tooltipManager,
+		SchrodingersFishCratePlugin plugin,
+		SchrodingersFishCrateConfig config)
 	{
+		this.client = client;
+		this.tooltipManager = tooltipManager;
 		this.plugin = plugin;
 		this.config = config;
 		showOnInventory();
@@ -33,12 +47,13 @@ class FishCrateOverlay extends WidgetItemOverlay
 	@Override
 	public void renderItemOverlay(Graphics2D graphics, int itemId, WidgetItem widgetItem)
 	{
-		final FishCrate fish = FishCrate.forCrateId(itemId);
-		if (fish == null)
+		if (widgetItem.getQuantity() > 1)
 		{
 			return;
 		}
-		if (itemId == fish.fullId && !config.showFullCrateCount())
+
+		final FishCrate fish = FishCrate.forCrateId(itemId);
+		if (fish == null)
 		{
 			return;
 		}
@@ -49,13 +64,84 @@ class FishCrateOverlay extends WidgetItemOverlay
 			return;
 		}
 
-		graphics.setFont(FontManager.getRunescapeSmallFont());
-
+		final String label = count == CrateTracker.UNKNOWN ? "?" : String.valueOf(count);
+		final Color color = colorFor(count);
 		final Rectangle bounds = widgetItem.getCanvasBounds();
+
+		if (config.showTooltips() && !client.isMenuOpen())
+		{
+			final net.runelite.api.Point mouse = client.getMouseCanvasPosition();
+			if (mouse != null && bounds.contains(mouse.getX(), mouse.getY()))
+			{
+				final String colouredCount = ColorUtil.wrapWithColorTag(label, color);
+				tooltipManager.add(new Tooltip("Raw " + fish.chatName + ": " + colouredCount + " / " + FishCrate.CAPACITY));
+			}
+		}
+
+		if (itemId == fish.fullId && !config.showFullCrateCount())
+		{
+			return;
+		}
+
+		graphics.setFont(fontFor(config.fontStyle()));
+
 		final TextComponent text = new TextComponent();
-		text.setPosition(new Point(bounds.x - 1, bounds.y + 15));
-		text.setText(count == CrateTracker.UNKNOWN ? "?" : String.valueOf(count));
-		text.setColor(Color.WHITE);
+		text.setPosition(positionFor(bounds, graphics.getFontMetrics(), label, config.textPosition()));
+		text.setText(label);
+		text.setColor(color);
+		text.setOutline(config.textStyle() == SchrodingersFishCrateConfig.TextStyle.OUTLINE);
 		text.render(graphics);
+	}
+
+	private Color colorFor(int count)
+	{
+		if (count == CrateTracker.UNKNOWN)
+		{
+			return config.unknownColor();
+		}
+		if (count == FishCrate.CAPACITY)
+		{
+			return config.fullColor();
+		}
+		return config.partialColor();
+	}
+
+	private static Font fontFor(SchrodingersFishCrateConfig.FontStyle style)
+	{
+		switch (style)
+		{
+			case REGULAR:
+				return FontManager.getRunescapeFont();
+			case BOLD:
+				return FontManager.getRunescapeBoldFont();
+			case SMALL:
+			default:
+				return FontManager.getRunescapeSmallFont();
+		}
+	}
+
+	private static Point positionFor(
+		Rectangle bounds,
+		FontMetrics metrics,
+		String label,
+		SchrodingersFishCrateConfig.TextPosition position)
+	{
+		final int leftX = bounds.x - 1;
+		final int rightX = bounds.x + bounds.width - metrics.stringWidth(label);
+		final int topY = bounds.y + Math.max(15, metrics.getAscent() + 2);
+		final int bottomY = bounds.y + bounds.height - 1;
+
+		switch (position)
+		{
+			case TOP_RIGHT:
+				return new Point(rightX, topY);
+			case BOTTOM_LEFT:
+				return new Point(leftX, bottomY);
+			case BOTTOM_RIGHT:
+				return new Point(rightX, bottomY);
+			case TOP_LEFT:
+			default:
+				return new Point(leftX, topY);
+		}
 	}
 }

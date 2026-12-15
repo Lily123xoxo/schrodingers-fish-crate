@@ -2,6 +2,7 @@ package com.schrodingersfishcrate;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -171,16 +172,43 @@ class CrateTracker
 		inventory = itemIds.clone();
 		this.camphorCrateCount = camphorCrateCount;
 
-		// Dragging an item swaps two slots: each slot now holds what the other held.
+		// Dragging an item swaps two slots: only follow a swap when both slots have a unique partner
+		// so two identical crates moving in the same tick safely drop to "?" instead of trading counts.
 		final int shared = Math.min(previous.length, inventory.length);
+		final int[] partner = new int[shared];
+		Arrays.fill(partner, NO_SLOT);
+		final boolean[] ambiguous = new boolean[shared];
 		for (int a = 0; a < shared; a++)
 		{
 			for (int b = a + 1; b < shared; b++)
 			{
 				if (previous[a] != previous[b] && inventory[a] == previous[b] && inventory[b] == previous[a])
 				{
-					swapSlots(a, b);
+					if (partner[a] != NO_SLOT)
+					{
+						ambiguous[a] = true;
+					}
+					else
+					{
+						partner[a] = b;
+					}
+					if (partner[b] != NO_SLOT)
+					{
+						ambiguous[b] = true;
+					}
+					else
+					{
+						partner[b] = a;
+					}
 				}
+			}
+		}
+		for (int a = 0; a < shared; a++)
+		{
+			final int b = partner[a];
+			if (b > a && !ambiguous[a] && !ambiguous[b])
+			{
+				swapSlots(a, b);
 			}
 		}
 

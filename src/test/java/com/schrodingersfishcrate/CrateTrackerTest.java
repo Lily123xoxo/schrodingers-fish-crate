@@ -631,6 +631,83 @@ public class CrateTrackerTest
 	}
 
 	@Test
+	public void twoSameFishPartialCratesMovedInSameTickDropToQuestionMark()
+	{
+		crateWithCount(inventory(0, PARTIAL, 2, FULL), 0, 6, 100);
+		crateWithCount(inventory(0, PARTIAL, 2, PARTIAL), 2, 3, 110);
+
+		// Moving both identical partial crates into empty slots in one tick is ambiguous.
+		tracker.onInventory(inventory(1, PARTIAL, 3, PARTIAL), 120);
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(1, PARTIAL));
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(3, PARTIAL));
+	}
+
+	@Test
+	public void onePartialCrateMovedWhileSameFishPartialDroppedInSameTickDropsToQuestionMark()
+	{
+		crateWithCount(inventory(0, PARTIAL, 2, FULL), 0, 3, 100);
+		crateWithCount(inventory(0, PARTIAL, 2, PARTIAL), 2, 6, 110);
+
+		// Slot 0 moved to slot 1 while slot 2 was dropped in the same tick.
+		tracker.onInventory(inventory(1, PARTIAL), 120);
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(1, PARTIAL));
+	}
+
+	@Test
+	public void twoDifferentFishCratesMovedInSameTickBothKeepTheirCounts()
+	{
+		crateWithCount(inventory(0, PARTIAL, 2, YELLOWFIN_FULL), 0, 6, 100);
+		tracker.onEmptyClicked(2, YELLOWFIN_FULL, 110);
+		tracker.onGameMessage(line(3, "yellowfin"), 111);
+		tracker.onInventory(inventory(0, PARTIAL, 2, YELLOWFIN_PARTIAL), 111);
+
+		tracker.onInventory(inventory(1, PARTIAL, 3, YELLOWFIN_PARTIAL), 120);
+		assertEquals(6, tracker.displayCount(1, PARTIAL));
+		assertEquals(7, tracker.displayCount(3, YELLOWFIN_PARTIAL));
+	}
+
+	@Test
+	public void fullInventoryWithExistingCamphorStackEmptiesLastFishCleanly()
+	{
+		crateWithCount(inventory(3, PARTIAL, 12, CAMPHOR), 3, 1, 100);
+		tracker.onInventory(inventory(3, PARTIAL, 12, CAMPHOR), 5, 105);
+
+		tracker.onEmptyClicked(3, PARTIAL, 110);
+		tracker.onGameMessage(line(1, "bluefin"), 110);
+		tracker.onInventory(inventory(3, RAW, 12, CAMPHOR), 6, 110);
+		tracker.onTick(111);
+
+		assertEquals(CrateTracker.NOT_A_CRATE, tracker.displayCount(3, RAW));
+		assertEquals("", tracker.save());
+	}
+
+	@Test
+	public void multiClickBatchAcrossDifferentFishWithFullInventoryNoOpAnswersBoth()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL, 5, YELLOWFIN_FULL), 3, 5, 100);
+		crateWithCount(inventory(3, PARTIAL, 4, PARTIAL, 5, YELLOWFIN_FULL), 4, 4, 110);
+		tracker.onEmptyClicked(5, YELLOWFIN_FULL, 115);
+		tracker.onGameMessage(line(3, "yellowfin"), 116);
+		tracker.onInventory(inventory(3, PARTIAL, 4, PARTIAL, 5, YELLOWFIN_PARTIAL), 0, 116);
+
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(4, PARTIAL, 120);
+		tracker.onEmptyClicked(5, YELLOWFIN_PARTIAL, 120);
+		tracker.onGameMessage(line(5, "bluefin"), 120);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 120);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 120);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL, 5, YELLOWFIN_PARTIAL), 1, 120);
+		tracker.onTick(121);
+
+		assertEquals(4, tracker.displayCount(4, PARTIAL));
+		assertEquals(7, tracker.displayCount(5, YELLOWFIN_PARTIAL));
+
+		// Yellowfin's click was consumed by the second no-op, so an unclicked line turns it to "?".
+		tracker.onGameMessage(line(1, "yellowfin"), 122);
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(5, YELLOWFIN_PARTIAL));
+	}
+
+	@Test
 	public void onlyCrateLinesAreActedOn()
 	{
 		assertTrue(CrateTracker.isCrateLine(line(6, "bluefin")));
