@@ -123,7 +123,7 @@ public interface SchrodingersFishCrateConfig extends Config
 	)
 	default TextPosition fishLabelPosition()
 	{
-		return TextPosition.BOTTOM_LEFT;
+		return TextPosition.BOTTOM_RIGHT;
 	}
 
 	@ConfigItem(
