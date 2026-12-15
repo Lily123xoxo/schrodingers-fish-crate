@@ -10,6 +10,7 @@ import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.WidgetItem;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 import net.runelite.client.ui.overlay.components.TextComponent;
@@ -18,8 +19,8 @@ import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 import net.runelite.client.util.ColorUtil;
 
 /**
- * Draws the number of fish left on each unstacked filled fish crate in the inventory, and an
- * optional hover tooltip. A crate with an unknown count gets "?".
+ * Draws the number of fish left on each unstacked filled fish crate in the inventory, an optional
+ * hover tooltip, and an optional short fish label (also shown in the bank and cargo hold grids).
  */
 class FishCrateOverlay extends WidgetItemOverlay
 {
@@ -40,20 +41,38 @@ class FishCrateOverlay extends WidgetItemOverlay
 		this.plugin = plugin;
 		this.config = config;
 		showOnInventory();
-		// The inventory as shown beside the open cargo hold.
-		showOnInterfaces(InterfaceID.SAILING_BOAT_CARGOHOLD_SIDE);
+		showOnBank();
+		// Both the cargo hold grid (for fish labels) and the inventory beside it (for counts and labels).
+		showOnInterfaces(
+			InterfaceID.SAILING_BOAT_CARGOHOLD,
+			InterfaceID.SAILING_BOAT_CARGOHOLD_SIDE
+		);
 	}
 
 	@Override
 	public void renderItemOverlay(Graphics2D graphics, int itemId, WidgetItem widgetItem)
 	{
-		if (widgetItem.getQuantity() > 1)
+		final FishCrate fish = FishCrate.forCrateId(itemId);
+		if (fish == null)
 		{
 			return;
 		}
 
-		final FishCrate fish = FishCrate.forCrateId(itemId);
-		if (fish == null)
+		final Rectangle bounds = widgetItem.getCanvasBounds();
+		final int interfaceId = WidgetUtil.componentToInterface(widgetItem.getWidget().getId());
+		final boolean isStorageGrid = interfaceId == InterfaceID.BANKMAIN
+			|| interfaceId == InterfaceID.SAILING_BOAT_CARGOHOLD;
+		final boolean outline = config.textStyle() == SchrodingersFishCrateConfig.TextStyle.OUTLINE;
+
+		graphics.setFont(fontFor(config.fontStyle()));
+		final FontMetrics metrics = graphics.getFontMetrics();
+
+		if (config.showFishLabels())
+		{
+			renderText(graphics, bounds, metrics, fish.label, fish.labelColor, config.fishLabelPosition(), outline);
+		}
+
+		if (isStorageGrid || widgetItem.getQuantity() > 1)
 		{
 			return;
 		}
@@ -64,16 +83,15 @@ class FishCrateOverlay extends WidgetItemOverlay
 			return;
 		}
 
-		final String label = count == CrateTracker.UNKNOWN ? "?" : String.valueOf(count);
-		final Color color = colorFor(count);
-		final Rectangle bounds = widgetItem.getCanvasBounds();
+		final String countLabel = count == CrateTracker.UNKNOWN ? "?" : String.valueOf(count);
+		final Color countColor = colorFor(count);
 
 		if (config.showTooltips() && !client.isMenuOpen())
 		{
 			final net.runelite.api.Point mouse = client.getMouseCanvasPosition();
 			if (mouse != null && bounds.contains(mouse.getX(), mouse.getY()))
 			{
-				final String colouredCount = ColorUtil.wrapWithColorTag(label, color);
+				final String colouredCount = ColorUtil.wrapWithColorTag(countLabel, countColor);
 				tooltipManager.add(new Tooltip("Raw " + fish.chatName + ": " + colouredCount + " / " + FishCrate.CAPACITY));
 			}
 		}
@@ -83,13 +101,23 @@ class FishCrateOverlay extends WidgetItemOverlay
 			return;
 		}
 
-		graphics.setFont(fontFor(config.fontStyle()));
+		renderText(graphics, bounds, metrics, countLabel, countColor, config.textPosition(), outline);
+	}
 
+	private static void renderText(
+		Graphics2D graphics,
+		Rectangle bounds,
+		FontMetrics metrics,
+		String label,
+		Color color,
+		SchrodingersFishCrateConfig.TextPosition position,
+		boolean outline)
+	{
 		final TextComponent text = new TextComponent();
-		text.setPosition(positionFor(bounds, graphics.getFontMetrics(), label, config.textPosition()));
+		text.setPosition(positionFor(bounds, metrics, label, position));
 		text.setText(label);
 		text.setColor(color);
-		text.setOutline(config.textStyle() == SchrodingersFishCrateConfig.TextStyle.OUTLINE);
+		text.setOutline(outline);
 		text.render(graphics);
 	}
 

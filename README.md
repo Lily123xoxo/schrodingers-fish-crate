@@ -11,6 +11,8 @@ the crate's icon.
 - A partly emptied crate the plugin has not watched the whole time shows `?` (yellow by default). That
   includes any crate that has left the inventory (for example via a bank).
 - Hovering a crate shows a tooltip (`Raw bluefin: 4 / 10`) coloured by state.
+- Short colour-coded fish labels (`Kri`, `Had`, `Yel`, `Hal`, `Blu`, `Mar`) can be shown on crates in your
+  inventory, bank, and cargo hold so different fish types are easy to tell apart at a glance.
 - The number is drawn on unstacked crates in the inventory, including the inventory shown beside an open bank
   or cargo hold.
 - All six deep-sea fish are covered: giant krill, haddock, yellowfin, halibut, bluefin and marlin.
@@ -20,9 +22,11 @@ The game does not tell the client how many fish a crate holds, so the plugin rea
 
 ## Settings
 
-- **Show number on full fish crates** — toggle `10` on full crates.
+- **Show number on full fish crates** — toggle `'10'` on full crates.
 - **Show tooltips** — toggle hover tooltips showing the fish type and remaining count.
+- **Show fish labels** — toggle short colour-coded fish labels (`Kri`, `Had`, `Yel`, `Hal`, `Blu`, `Mar`) in inventory, bank, and cargo hold.
 - **Number position** — Top left, Top right, Bottom left, or Bottom right.
+- **Fish label position** — Top left, Top right, Bottom left, or Bottom right.
 - **Font** — Small, Regular, or Bold.
 - **Number style** — Shadow or Outline.
 - **Colours** — separate colour pickers for **Full crates** (`10`), **Partial crates** (`1–9`), and **Unknown crates** (`?`).

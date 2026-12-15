@@ -16,7 +16,7 @@ public interface SchrodingersFishCrateConfig extends Config
 	@ConfigSection(
 		name = "Colours",
 		description = "Text colours for full, partial, and unknown crates",
-		position = 5
+		position = 7
 	)
 	String COLOURS_SECTION = "colours";
 
@@ -74,7 +74,7 @@ public interface SchrodingersFishCrateConfig extends Config
 	@ConfigItem(
 		keyName = "showFullCrateCount",
 		name = "Show number on full fish crates",
-		description = "Shows 10 on fish crates that are still full",
+		description = "Shows '10' on fish crates that are still full",
 		position = 0
 	)
 	default boolean showFullCrateCount()
@@ -94,10 +94,21 @@ public interface SchrodingersFishCrateConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showFishLabels",
+		name = "Show fish labels",
+		description = "Shows a short fish label (e.g. Blu, Mar) on fish crates in your inventory, bank, and cargo hold",
+		position = 2
+	)
+	default boolean showFishLabels()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "textPosition",
 		name = "Number position",
 		description = "Corner of the crate icon where the number is drawn",
-		position = 2
+		position = 3
 	)
 	default TextPosition textPosition()
 	{
@@ -105,10 +116,21 @@ public interface SchrodingersFishCrateConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "fishLabelPosition",
+		name = "Fish label position",
+		description = "Corner of the crate icon where the fish label is drawn",
+		position = 4
+	)
+	default TextPosition fishLabelPosition()
+	{
+		return TextPosition.BOTTOM_LEFT;
+	}
+
+	@ConfigItem(
 		keyName = "fontStyle",
 		name = "Font",
-		description = "Font used for the number on fish crates",
-		position = 3
+		description = "Font used for the number and fish label on fish crates",
+		position = 5
 	)
 	default FontStyle fontStyle()
 	{
@@ -118,8 +140,8 @@ public interface SchrodingersFishCrateConfig extends Config
 	@ConfigItem(
 		keyName = "textStyle",
 		name = "Number style",
-		description = "Draws a drop shadow or a dark outline around the number",
-		position = 4
+		description = "Draws a drop shadow or a dark outline around crate text",
+		position = 6
 	)
 	default TextStyle textStyle()
 	{
