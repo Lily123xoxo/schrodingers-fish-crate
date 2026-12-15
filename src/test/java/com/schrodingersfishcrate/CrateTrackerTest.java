@@ -21,6 +21,7 @@ public class CrateTrackerTest
 	private static final int RAW = ItemID.RAW_BLUEFIN;
 
 	private static final String NOT_AT_BANK = "This crate can only be emptied at a bank.";
+	private static final String NOT_ENOUGH_SPACE = "You do not have enough inventory space to empty the crate.";
 
 	private final CrateTracker tracker = new CrateTracker();
 
@@ -423,11 +424,169 @@ public class CrateTrackerTest
 	}
 
 	@Test
+	public void clickWithFullInventoryChangesNothingAndIsUsedUp()
+	{
+		crateWithCount(inventory(3, PARTIAL), 3, 6, 100);
+
+		tracker.onEmptyClicked(3, PARTIAL, 110);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 111);
+		assertEquals(6, tracker.displayCount(3, PARTIAL));
+
+		// The click was answered, so a later line has no click waiting for it.
+		tracker.onGameMessage(line(2, "bluefin"), 112);
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(3, PARTIAL));
+	}
+
+	@Test
+	public void twoFullCratesEmptiedInSameTickKeepRemainderOnSurvivingCrate()
+	{
+		tracker.onInventory(inventory(3, FULL, 4, FULL), 100);
+		tracker.onEmptyClicked(3, FULL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+
+		tracker.onGameMessage(line(10, "bluefin"), 100);
+		tracker.onGameMessage(line(4, "bluefin"), 100);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL), 100);
+		tracker.onTick(101);
+
+		assertEquals(CrateTracker.NOT_A_CRATE, tracker.displayCount(3, CAMPHOR));
+		assertEquals(6, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void twoFullCratesEmptiedInSameTickWhenInventoryUpdatesBeforeChatLines()
+	{
+		tracker.onInventory(inventory(3, FULL, 4, FULL), 100);
+		tracker.onEmptyClicked(3, FULL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL), 100);
+		tracker.onGameMessage(line(10, "bluefin"), 100);
+		tracker.onGameMessage(line(4, "bluefin"), 100);
+		tracker.onTick(101);
+
+		assertEquals(6, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void partialCrateEmptiedAndSecondCrateBlockedByFullInventoryKeepsSecondCount()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL), 3, 5, 100);
+		crateWithCount(inventory(3, PARTIAL, 4, PARTIAL), 4, 4, 110);
+
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(4, PARTIAL, 120);
+		tracker.onGameMessage(line(5, "bluefin"), 120);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 120);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL), 120);
+		tracker.onTick(121);
+
+		assertEquals(CrateTracker.NOT_A_CRATE, tracker.displayCount(3, CAMPHOR));
+		assertEquals(4, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void partialCrateEmptiedAndFullCratePartiallyEmptiedInSameTick()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL), 3, 5, 100);
+
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(4, FULL, 120);
+		tracker.onGameMessage(line(5, "bluefin"), 120);
+		tracker.onGameMessage(line(3, "bluefin"), 120);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL), 120);
+		tracker.onTick(121);
+
+		assertEquals(7, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void partialCrateEmptiedAndSecondPartialEmptiedWhenInventoryUpdatesBeforeChat()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL), 3, 5, 100);
+		crateWithCount(inventory(3, PARTIAL, 4, PARTIAL), 4, 6, 110);
+
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(4, PARTIAL, 120);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL), 120);
+		tracker.onGameMessage(line(5, "bluefin"), 120);
+		tracker.onGameMessage(line(2, "bluefin"), 120);
+		tracker.onTick(121);
+
+		assertEquals(4, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void twoFullCratesWhereFirstPartiallyEmptiesAndSecondHitsFullInventory()
+	{
+		tracker.onInventory(inventory(3, FULL, 4, FULL), 100);
+		tracker.onEmptyClicked(3, FULL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+
+		tracker.onGameMessage(line(4, "bluefin"), 100);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 100);
+		tracker.onInventory(inventory(3, PARTIAL, 4, FULL), 100);
+		tracker.onTick(101);
+
+		assertEquals(6, tracker.displayCount(3, PARTIAL));
+		assertEquals(10, tracker.displayCount(4, FULL));
+	}
+
+	@Test
+	public void unknownCrateEmptiedWithTrackedCratePartiallyEmptiedDropsToQuestionMark()
+	{
+		tracker.onInventory(inventory(3, PARTIAL, 4, FULL), 100);
+		tracker.onEmptyClicked(3, PARTIAL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+
+		tracker.onGameMessage(line(7, "bluefin"), 100);
+		tracker.onGameMessage(line(5, "bluefin"), 100);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, PARTIAL), 100);
+		tracker.onTick(101);
+
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void twoPartialCratesBothSurvivingAfterOneLineDropBothToQuestionMark()
+	{
+		crateWithCount(inventory(3, PARTIAL, 4, FULL), 3, 6, 100);
+		crateWithCount(inventory(3, PARTIAL, 4, PARTIAL), 4, 5, 110);
+
+		tracker.onEmptyClicked(3, PARTIAL, 120);
+		tracker.onEmptyClicked(4, PARTIAL, 120);
+		tracker.onGameMessage(line(2, "bluefin"), 120);
+		tracker.onGameMessage(NOT_ENOUGH_SPACE, 120);
+		tracker.onTick(121);
+
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(3, PARTIAL));
+		assertEquals(CrateTracker.UNKNOWN, tracker.displayCount(4, PARTIAL));
+	}
+
+	@Test
+	public void threeFullCratesEmptiedInSameTickKeepRemainderOnThird()
+	{
+		tracker.onInventory(inventory(3, FULL, 4, FULL, 5, FULL), 100);
+		tracker.onEmptyClicked(3, FULL, 100);
+		tracker.onEmptyClicked(4, FULL, 100);
+		tracker.onEmptyClicked(5, FULL, 100);
+
+		tracker.onGameMessage(line(10, "bluefin"), 100);
+		tracker.onGameMessage(line(10, "bluefin"), 100);
+		tracker.onGameMessage(line(3, "bluefin"), 100);
+		tracker.onInventory(inventory(3, CAMPHOR, 4, CAMPHOR, 5, PARTIAL), 100);
+		tracker.onTick(101);
+
+		assertEquals(7, tracker.displayCount(5, PARTIAL));
+	}
+
+	@Test
 	public void onlyCrateLinesAreActedOn()
 	{
 		assertTrue(CrateTracker.isCrateLine(line(6, "bluefin")));
 		assertTrue(CrateTracker.isCrateLine(line(1, "yellowfin") + " (4)"));
 		assertTrue(CrateTracker.isCrateLine(NOT_AT_BANK + " (13)"));
+		assertTrue(CrateTracker.isCrateLine(NOT_ENOUGH_SPACE));
 		assertFalse(CrateTracker.isCrateLine("You successfully cook the yellowfin."));
 
 		crateWithCount(inventory(3, PARTIAL), 3, 6, 100);

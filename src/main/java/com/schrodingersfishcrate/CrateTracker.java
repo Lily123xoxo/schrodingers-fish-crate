@@ -3,9 +3,11 @@ package com.schrodingersfishcrate;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,6 +15,7 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.gameval.ItemID;
 
 /**
  * Keeps the number of raw fish left in each partially emptied fish crate in the inventory.
@@ -42,6 +45,7 @@ class CrateTracker
 	private static final Pattern EMPTIED_LINE =
 		Pattern.compile("^You empty the crate and receive (\\d+) raw ([A-Za-z ]+)\\.$");
 	private static final String NOT_AT_BANK_LINE = "This crate can only be emptied at a bank.";
+	private static final String NOT_ENOUGH_SPACE_LINE = "You do not have enough inventory space to empty the crate.";
 	/** The counter RuneLite's Chat Filter puts on a repeated line, such as " (2)". */
 	private static final Pattern COLLAPSE_COUNTER = Pattern.compile(" \\(\\d+\\)$");
 
@@ -49,6 +53,11 @@ class CrateTracker
 	private final Map<Integer, TrackedCrate> tracked = new HashMap<>();
 	/** Clicks on "Empty" that have not been answered by a chat line yet, oldest first. */
 	private final Deque<PendingClick> pendingClicks = new ArrayDeque<>();
+	/**
+	 * Multi-crate clicks of the same fish waiting until end of tick so the updated inventory can
+	 * prove which crate emptied completely and which crate kept the remainder.
+	 */
+	private final Map<FishCrate, PendingBatch> pendingBatches = new EnumMap<>(FishCrate.class);
 	/** The item id in each inventory slot, as last seen. */
 	private int[] inventory = new int[0];
 	private boolean changed;
@@ -78,14 +87,34 @@ class CrateTracker
 		private int slot;
 		private final FishCrate fish;
 		private final boolean wasFull;
+		private int countAtClick;
 		private final int tick;
 
-		private PendingClick(int slot, FishCrate fish, boolean wasFull, int tick)
+		private PendingClick(int slot, FishCrate fish, boolean wasFull, int countAtClick, int tick)
 		{
 			this.slot = slot;
 			this.fish = fish;
 			this.wasFull = wasFull;
+			this.countAtClick = countAtClick;
 			this.tick = tick;
+		}
+	}
+
+	/**
+	 * Chat responses for clicks on several crates of the same fish, held until the tick's
+	 * inventory update has also landed.
+	 */
+	private static final class PendingBatch
+	{
+		private final FishCrate fish;
+		private final Map<Integer, Integer> countBeforeBySlot = new LinkedHashMap<>();
+		private final Map<Integer, Boolean> wasFullBySlot = new HashMap<>();
+		private final List<Integer> receivedAmounts = new ArrayList<>();
+		private int noOpCount;
+
+		private PendingBatch(FishCrate fish)
+		{
+			this.fish = fish;
 		}
 	}
 
@@ -93,7 +122,12 @@ class CrateTracker
 	static boolean isCrateLine(String line)
 	{
 		final String plain = stripCollapseCounter(line);
-		return plain.startsWith(EMPTIED_PREFIX) || plain.equals(NOT_AT_BANK_LINE);
+		return plain.startsWith(EMPTIED_PREFIX) || isNoOpLine(plain);
+	}
+
+	private static boolean isNoOpLine(String plain)
+	{
+		return plain.equals(NOT_AT_BANK_LINE) || plain.equals(NOT_ENOUGH_SPACE_LINE);
 	}
 
 	/** Forgets everything, for logout or a change of account. */
@@ -101,6 +135,7 @@ class CrateTracker
 	{
 		tracked.clear();
 		pendingClicks.clear();
+		pendingBatches.clear();
 		inventory = new int[0];
 		changed = false;
 	}
@@ -128,6 +163,17 @@ class CrateTracker
 		}
 
 		dropCratesThatLeft(tick);
+		for (PendingClick click : pendingClicks)
+		{
+			if (click.slot != NO_SLOT)
+			{
+				final int item = itemAt(click.slot);
+				if (item != click.fish.fullId && item != click.fish.partialId && item != ItemID.CAMPHOR_CRATE)
+				{
+					click.countAtClick = UNKNOWN;
+				}
+			}
+		}
 	}
 
 	/** A click on the "Empty" option of the crate in an inventory slot. */
@@ -139,11 +185,27 @@ class CrateTracker
 			return;
 		}
 
+		if (pendingBatches.containsKey(fish))
+		{
+			resolveBatch(pendingBatches.remove(fish));
+		}
+
 		if (itemAt(slot) != itemId)
 		{
 			slot = onlySlotHolding(itemId);
 		}
-		pendingClicks.addLast(new PendingClick(slot, fish, itemId == fish.fullId, tick));
+		final boolean wasFull = itemId == fish.fullId;
+		final int countAtClick;
+		if (wasFull)
+		{
+			countAtClick = FishCrate.CAPACITY;
+		}
+		else
+		{
+			final TrackedCrate current = tracked.get(slot);
+			countAtClick = current != null && current.fish == fish ? current.count : UNKNOWN;
+		}
+		pendingClicks.addLast(new PendingClick(slot, fish, wasFull, countAtClick, tick));
 	}
 
 	/**
@@ -153,10 +215,24 @@ class CrateTracker
 	void onGameMessage(String message, int tick)
 	{
 		final String line = stripCollapseCounter(message);
-		if (line.equals(NOT_AT_BANK_LINE))
+		if (isNoOpLine(line))
 		{
-			// Nothing came out. The line answers the oldest waiting click.
-			pendingClicks.pollFirst();
+			// Nothing came out. Assign to an open batch that still expects a response, or consume
+			// the oldest standalone click.
+			for (PendingClick click : pendingClicks)
+			{
+				final PendingBatch batch = pendingBatches.get(click.fish);
+				if (batch == null)
+				{
+					pendingClicks.remove(click);
+					return;
+				}
+				if (batch.receivedAmounts.size() + batch.noOpCount < countClicksFor(click.fish))
+				{
+					batch.noOpCount++;
+					return;
+				}
+			}
 			return;
 		}
 		if (!line.startsWith(EMPTIED_PREFIX))
@@ -171,6 +247,7 @@ class CrateTracker
 		{
 			// Fish came out of a crate, but the line cannot be read: no count can be trusted.
 			log.debug("Cannot read crate line \"{}\"", line);
+			abortAllBatches();
 			final PendingClick click = pendingClicks.pollFirst();
 			if (click == null || click.slot == NO_SLOT)
 			{
@@ -180,6 +257,13 @@ class CrateTracker
 			{
 				forget(click.slot);
 			}
+			return;
+		}
+
+		final PendingBatch openBatch = pendingBatches.get(fish);
+		if (openBatch != null)
+		{
+			openBatch.receivedAmounts.add(amount);
 			return;
 		}
 
@@ -207,19 +291,30 @@ class CrateTracker
 			return;
 		}
 
-		if (slots.size() > 1 || slots.contains(NO_SLOT))
+		if (slots.contains(NO_SLOT))
 		{
-			// Clicks on several crates of this kind are waiting, or the clicked slot is not known.
-			log.debug("Crate line for {} could belong to more than one crate", fish);
+			// The clicked slot is not known, so no crate of this kind can be trusted.
+			log.debug("Crate line for {} had an unknown clicked slot", fish);
 			pendingClicks.removeAll(clicks);
-			if (slots.contains(NO_SLOT))
+			forgetAll(fish);
+			return;
+		}
+
+		if (slots.size() > 1)
+		{
+			// Clicks on several crates of this kind are waiting: hold until tick end so the
+			// updated inventory can prove which crate emptied completely and which survived.
+			final PendingBatch batch = new PendingBatch(fish);
+			for (PendingClick click : clicks)
 			{
-				forgetAll(fish);
+				if (!batch.countBeforeBySlot.containsKey(click.slot))
+				{
+					batch.countBeforeBySlot.put(click.slot, beforeCountFor(click));
+					batch.wasFullBySlot.put(click.slot, click.wasFull);
+				}
 			}
-			for (int slot : slots)
-			{
-				forget(slot);
-			}
+			batch.receivedAmounts.add(amount);
+			pendingBatches.put(fish, batch);
 			return;
 		}
 
@@ -256,9 +351,10 @@ class CrateTracker
 		}
 	}
 
-	/** Called once every game tick: clicks stop waiting once their time is up. */
+	/** Called once every game tick: resolves multi-crate ticks and expires old clicks. */
 	void onTick(int tick)
 	{
+		resolvePendingBatches();
 		pendingClicks.removeIf(click -> tick - click.tick > CLICK_TIMEOUT_TICKS);
 		dropCratesThatLeft(tick);
 	}
@@ -282,6 +378,11 @@ class CrateTracker
 		if (itemAt(slot) != itemId)
 		{
 			slot = onlySlotHolding(itemId);
+		}
+		final PendingBatch openBatch = pendingBatches.get(fish);
+		if (openBatch != null && openBatch.countBeforeBySlot.containsKey(slot))
+		{
+			return UNKNOWN;
 		}
 		final TrackedCrate crate = tracked.get(slot);
 		return crate != null && crate.fish == fish && itemAt(slot) == itemId ? crate.count : UNKNOWN;
@@ -319,6 +420,7 @@ class CrateTracker
 	{
 		tracked.clear();
 		pendingClicks.clear();
+		pendingBatches.clear();
 		changed = false;
 		if (saved == null || saved.isEmpty())
 		{
@@ -417,6 +519,231 @@ class CrateTracker
 			{
 				click.slot = a;
 			}
+		}
+
+		for (PendingBatch batch : pendingBatches.values())
+		{
+			swapBatchSlot(batch.countBeforeBySlot, a, b);
+			swapBatchSlot(batch.wasFullBySlot, a, b);
+		}
+	}
+
+	private static <T> void swapBatchSlot(Map<Integer, T> map, int a, int b)
+	{
+		final T atA = map.remove(a);
+		final T atB = map.remove(b);
+		if (atA != null)
+		{
+			map.put(b, atA);
+		}
+		if (atB != null)
+		{
+			map.put(a, atB);
+		}
+	}
+
+	private int beforeCountFor(PendingClick click)
+	{
+		final TrackedCrate current = tracked.get(click.slot);
+		if (current != null && current.fish == click.fish)
+		{
+			return current.count;
+		}
+		if (click.wasFull)
+		{
+			return FishCrate.CAPACITY;
+		}
+		if (itemAt(click.slot) == ItemID.CAMPHOR_CRATE)
+		{
+			return click.countAtClick;
+		}
+		return UNKNOWN;
+	}
+
+	private void resolvePendingBatches()
+	{
+		if (pendingBatches.isEmpty())
+		{
+			return;
+		}
+		final List<PendingBatch> batches = new ArrayList<>(pendingBatches.values());
+		pendingBatches.clear();
+		for (PendingBatch batch : batches)
+		{
+			resolveBatch(batch);
+		}
+	}
+
+	private void abortAllBatches()
+	{
+		if (pendingBatches.isEmpty())
+		{
+			return;
+		}
+		final List<PendingBatch> batches = new ArrayList<>(pendingBatches.values());
+		pendingBatches.clear();
+		for (PendingBatch batch : batches)
+		{
+			abortBatch(batch);
+		}
+	}
+
+	/**
+	 * Resolves clicks on several crates of the same fish using the updated inventory. Only keeps a
+	 * count when every emptied crate is accounted for and at most one partial crate took the
+	 * remaining fish; otherwise forgets every crate in the batch.
+	 */
+	private void resolveBatch(PendingBatch batch)
+	{
+		final FishCrate fish = batch.fish;
+		final List<Integer> emptied = new ArrayList<>();
+		final List<Integer> stillFull = new ArrayList<>();
+		final List<Integer> partial = new ArrayList<>();
+
+		for (int slot : batch.countBeforeBySlot.keySet())
+		{
+			final int item = itemAt(slot);
+			if (item == ItemID.CAMPHOR_CRATE)
+			{
+				emptied.add(slot);
+			}
+			else if (item == fish.fullId)
+			{
+				stillFull.add(slot);
+			}
+			else if (item == fish.partialId)
+			{
+				partial.add(slot);
+			}
+			else
+			{
+				log.debug("Crate batch for {} saw unexpected item {} in slot {}", fish, item, slot);
+				abortBatch(batch);
+				return;
+			}
+		}
+
+		final List<Integer> remainingAmounts = new ArrayList<>(batch.receivedAmounts);
+		int unknownEmptied = 0;
+		for (int slot : emptied)
+		{
+			final int before = batch.countBeforeBySlot.get(slot);
+			if (before == UNKNOWN)
+			{
+				unknownEmptied++;
+			}
+			else if (!remainingAmounts.remove(Integer.valueOf(before)))
+			{
+				log.debug("Crate batch for {} could not match emptied slot {} (count {})", fish, slot, before);
+				abortBatch(batch);
+				return;
+			}
+		}
+
+		if (unknownEmptied > 0)
+		{
+			if (remainingAmounts.size() != unknownEmptied)
+			{
+				log.debug("Crate batch for {} could not separate unknown emptied crate(s)", fish);
+				abortBatch(batch);
+				return;
+			}
+			for (int amount : remainingAmounts)
+			{
+				if (amount >= FishCrate.CAPACITY)
+				{
+					log.debug("Crate batch for {} saw full-crate amount {} for unknown partial crate", fish, amount);
+					abortBatch(batch);
+					return;
+				}
+			}
+			remainingAmounts.clear();
+		}
+
+		if (remainingAmounts.isEmpty())
+		{
+			for (int slot : partial)
+			{
+				if (Boolean.TRUE.equals(batch.wasFullBySlot.get(slot)))
+				{
+					log.debug("Crate batch for {} turned full slot {} partial with no amount left", fish, slot);
+					abortBatch(batch);
+					return;
+				}
+			}
+			for (int slot : emptied)
+			{
+				forget(slot);
+			}
+		}
+		else
+		{
+			if (partial.size() != 1)
+			{
+				log.debug("Crate batch for {} could belong to more than one crate", fish);
+				abortBatch(batch);
+				return;
+			}
+
+			final int partialSlot = partial.get(0);
+			int taken = 0;
+			for (int amount : remainingAmounts)
+			{
+				taken += amount;
+			}
+
+			final int countBefore = batch.countBeforeBySlot.get(partialSlot);
+			if (countBefore != UNKNOWN)
+			{
+				final int remaining = countBefore - taken;
+				if (remaining <= 0 || remaining >= FishCrate.CAPACITY)
+				{
+					log.debug("Crate batch for {} left impossible count {} in slot {}", fish, remaining, partialSlot);
+					abortBatch(batch);
+					return;
+				}
+				tracked.put(partialSlot, new TrackedCrate(fish, remaining, NO_GRACE));
+				changed = true;
+			}
+			for (int slot : emptied)
+			{
+				forget(slot);
+			}
+		}
+
+		final int fishClicks = countClicksFor(fish);
+		final int responses = batch.receivedAmounts.size() + batch.noOpCount;
+		if (responses < fishClicks && !stillFull.isEmpty())
+		{
+			final Set<Integer> handled = new HashSet<>(emptied);
+			handled.addAll(partial);
+			pendingClicks.removeIf(click -> click.fish == fish && handled.contains(click.slot));
+		}
+		else
+		{
+			pendingClicks.removeIf(click -> click.fish == fish);
+		}
+	}
+
+	private int countClicksFor(FishCrate fish)
+	{
+		int count = 0;
+		for (PendingClick click : pendingClicks)
+		{
+			if (click.fish == fish)
+			{
+				count++;
+			}
+		}
+		return count;
+	}
+
+	private void abortBatch(PendingBatch batch)
+	{
+		pendingClicks.removeIf(click -> click.fish == batch.fish);
+		for (int slot : batch.countBeforeBySlot.keySet())
+		{
+			forget(slot);
 		}
 	}
 
