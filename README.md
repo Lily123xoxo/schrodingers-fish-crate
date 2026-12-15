@@ -1,7 +1,6 @@
 # Schrödinger's Fish Crate
 
-A RuneLite plugin that shows how many raw fish are left inside a fish crate in your inventory, as a number on
-the crate's icon.
+A RuneLite plugin that shows how many raw fish are left inside a fish crate in your inventory, and some other nice stuff, like labelling your fish crates with what fish is actually inside them.
 
 ## What it does
 
